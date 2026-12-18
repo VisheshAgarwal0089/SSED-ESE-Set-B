@@ -217,3 +217,49 @@ Create one Grafana alert rule:
 5. HPA is not required in this Set B paper.
 6. Use the cluster's default StorageClass for PVC provisioning where available. If dynamic provisioning is unavailable, assess the PVC manifest and documented storage limitation fairly.
 7. Award marks for working, verifiable configurations rather than the mere presence of YAML files.
+
+
+---
+
+## Implementation & Reproduction Guide
+
+### 1. Container Images (Multi-Stage Builds)
+- **Backend (`backend/Dockerfile`):** Multi-stage Maven (`maven:3.9.9-eclipse-temurin-17-alpine`) → JRE (`eclipse-temurin:17-jre-alpine`), exposing port `8080`.
+- **Frontend (`frontend/Dockerfile`):** Multi-stage Node (`node:20-alpine`) Angular production build → Nginx (`nginx:1.27-alpine`) with [frontend/nginx.conf](frontend/nginx.conf) proxying `/api/`, `/actuator/`, and `/health` to `backend:8080`.
+- Build & push to local registry (`localhost:5000`):
+  ```bash
+  docker build -t localhost:5000/food-backend:1.0.0 ./backend
+  docker build -t localhost:5000/food-frontend:1.0.0 ./frontend
+  docker push localhost:5000/food-backend:1.0.0
+  docker push localhost:5000/food-frontend:1.0.0
+  ```
+
+### 2. Kubernetes Deployment (`food-ordering` Namespace)
+Apply all manifests (or run `./scripts/deploy.sh`):
+```bash
+kubectl apply -f k8s/00-namespace.yaml
+kubectl apply -f k8s/01-configmap.yaml
+kubectl apply -f k8s/02-secret.yaml
+kubectl apply -f k8s/03-database-pvc.yaml
+kubectl apply -f k8s/04-database.yaml
+kubectl apply -f k8s/05-backend.yaml
+kubectl apply -f k8s/06-frontend.yaml
+kubectl apply -f k8s/07-ingress.yaml
+```
+- **Access Frontend:** `http://localhost:30080` (NodePort) or `kubectl port-forward -n food-ordering svc/frontend 8081:80`
+- **Verify:**
+  ```bash
+  kubectl get pvc,pods,svc,ingress -n food-ordering
+  curl http://localhost:30080/api/menu
+  curl -X POST http://localhost:30080/api/orders -H "Content-Type: application/json" -d '{"items":[{"id":1,"name":"Margherita Pizza","price":249}]}'
+  ```
+
+### 3. Prometheus, Grafana & Alerting
+- **Prometheus config:** [prometheus/prometheus.yml](prometheus/prometheus.yml) scrapes `backend.food-ordering.svc.cluster.local:8080/actuator/prometheus` and `kube-state-metrics.food-ordering.svc.cluster.local:8080`.
+- **Grafana dashboard JSON:** [monitoring/grafana/dashboards/food-ordering-performance.json](monitoring/grafana/dashboards/food-ordering-performance.json) (*Food Ordering Application Performance*).
+- **Grafana latency alert:** [monitoring/grafana/provisioning/alerting/latency-alert.yml](monitoring/grafana/provisioning/alerting/latency-alert.yml) triggers when P95 HTTP latency `> 1s` for `2m` with minimum-traffic guard (`rate(http_server_requests_seconds_count[2m]) > 0.05`).
+- **Deploy monitoring:**
+  ```bash
+  ./scripts/deploy.sh
+  # Prometheus: http://localhost:30090 | Grafana: http://localhost:30300 (admin/admin)
+  ```
