@@ -8,6 +8,8 @@ metadata:
     tier: database
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: food-ordering
@@ -48,9 +50,10 @@ spec:
           livenessProbe:
             exec:
               command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""]
-            initialDelaySeconds: 30
+            initialDelaySeconds: 60
             periodSeconds: 10
             timeoutSeconds: 3
+            failureThreshold: 6
       volumes:
         - name: mysql-storage
           persistentVolumeClaim:
