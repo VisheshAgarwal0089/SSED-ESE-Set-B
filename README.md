@@ -224,8 +224,11 @@ Create one Grafana alert rule:
 ## Implementation & Reproduction Guide
 
 ### 1. Container Images (Multi-Stage Builds)
-- **Backend (`backend/Dockerfile`):** Multi-stage Maven (`maven:3.9.9-eclipse-temurin-17-alpine`) → JRE (`eclipse-temurin:17-jre-alpine`), exposing port `8080`.
-- **Frontend (`frontend/Dockerfile`):** Multi-stage Node (`node:20-alpine`) Angular production build → Nginx (`nginx:1.27-alpine`) with [frontend/nginx.conf](frontend/nginx.conf) proxying `/api/`, `/actuator/`, and `/health` to `backend:8080`.
+- **Backend ([backend/Dockerfile](backend/Dockerfile)):** Multi-stage Maven (`maven:3.9.9-eclipse-temurin-17-alpine`) → JRE (`eclipse-temurin:17-jre-alpine`), exposing port `8080`.
+- **Frontend ([frontend/Dockerfile](frontend/Dockerfile)):** Multi-stage Node (`node:20-alpine`) Angular production build → Nginx (`nginx:1.27-alpine`) with [frontend/nginx.conf](frontend/nginx.conf) proxying `/api/`, `/actuator/`, and `/health` to `backend:8080`.
+- **Published / Registry Images:**
+  - Docker Hub Frontend: [`visheshaga0089/food-frontend:1.0.0`](https://hub.docker.com/r/visheshaga0089/food-frontend/tags) (`sha256:96f09a3ce662783f892d91ebab0c485b8d94412fdd0b164ca42ee96d5e4776bd`)
+  - Local Cluster Registry: `localhost:5000/food-backend:1.0.0`, `localhost:5000/food-frontend:1.0.0`
 - Build & push to local registry (`localhost:5000`):
   ```bash
   docker build -t localhost:5000/food-backend:1.0.0 ./backend
@@ -263,3 +266,8 @@ kubectl apply -f k8s/07-ingress.yaml
   ./scripts/deploy.sh
   # Prometheus: http://localhost:30090 | Grafana: http://localhost:30300 (admin/admin)
   ```
+
+### 4. Verification Evidence & Report
+- **Evidence Index:** [docs/evidence/README.md](docs/evidence/README.md)
+- **Screenshots:** [screenshots/](screenshots)
+- **Practical Report PDF:** [SSED_ESE_Set_B_Practical_Report.pdf](SSED_ESE_Set_B_Practical_Report.pdf)
